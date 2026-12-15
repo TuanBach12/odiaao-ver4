@@ -1,0 +1,118 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1c1a17"><link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>Kho Ảnh</title>
+<style>
+:root{--bg:#1c1a17;--s:#2a2723;--t:#f1ebe0;--m:#9d9588;--a:#e8b04a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0)}
+@media(prefers-color-scheme:light){:root{--bg:#f6f1e7;--s:#fff;--t:#26231f;--m:#7a7266}}
+*{box-sizing:inherit}body{margin:0;background:var(--bg);color:var(--t);font:16px/1.4 Georgia,serif;padding-bottom:calc(90px + env(safe-area-inset-bottom,0))}
+button,input,select{font:inherit;color:inherit}
+header{position:sticky;top:0;background:var(--bg);padding:10px 12px;display:flex;gap:8px;z-index:5}
+header input,header select,.f input{flex:1;min-width:0;background:var(--s);border:1px solid #8884;border-radius:10px;padding:10px}
+header select{flex:0 0 38%}
+.b{background:var(--s);border:1px solid #8884;border-radius:10px;padding:10px 14px;cursor:pointer}
+.b.p{background:var(--a);color:#1c1a17;border-color:var(--a);font-weight:700}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:3px;padding:3px}
+.c{aspect-ratio:1;background:var(--s) center/cover;position:relative;cursor:pointer;border:0;padding:0}
+.c i{position:absolute;right:4px;bottom:4px;font-size:11px;background:#000a;color:#fff;padding:1px 5px;border-radius:6px;font-style:normal}
+.e{color:var(--m);text-align:center;padding:60px 24px}
+#fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0));border-radius:30px;padding:14px 22px;box-shadow:0 4px 14px #0006}
+#st{position:fixed;left:0;right:0;bottom:calc(76px + env(safe-area-inset-bottom,0));text-align:center;font-size:13px;color:var(--a);pointer-events:none}
+.m{position:fixed;inset:0;background:var(--bg);z-index:9;overflow:auto;padding:calc(12px + env(safe-area-inset-top,0)) 14px 40px;display:none}
+.m.on{display:block}.f{display:grid;gap:10px;max-width:520px;margin:0 auto}
+.f h2{margin:6px 0 0}.f small{color:var(--m)}
+#v img,#v video{width:100%;max-height:60vh;object-fit:contain;background:#000;border-radius:8px}
+.r{display:flex;gap:8px;flex-wrap:wrap}
+</style></head><body>
+<header><input id="q" type="search" placeholder="Tìm theo tên, thư mục, thẻ"><select id="fo"></select><button class="b" id="sy" title="Đồng bộ từ kênh">⟳</button><button class="b" id="cfgb">⚙</button></header>
+<div id="grid"></div><div class="e" id="empty" hidden>Chưa có gì. Bấm “Thêm” để tải ảnh và video lên.</div>
+<div id="st"></div>
+<button class="b p" id="fab">Thêm</button>
+<input id="pick" type="file" accept="image/*,video/*" multiple hidden>
+<div class="m" id="setup"><div class="f">
+<h2>Kết nối Telegram</h2><small>Token và Chat ID chỉ lưu trong máy này.</small>
+<input id="tk" placeholder="Token của bot (dạng 123456:ABC...)" autocapitalize="off" autocorrect="off">
+<input id="ci" placeholder="Chat ID của kênh (dạng -100...)" autocapitalize="off">
+<button class="b" id="find">Tìm Chat ID tự động</button>
+<button class="b p" id="save">Lưu và kiểm tra</button>
+<h2>Sao lưu chỉ mục</h2><small>Lưu danh sách thư mục, thẻ, ảnh thu nhỏ lên Telegram để khôi phục khi đổi máy.</small>
+<div class="r"><button class="b" id="bk">Sao lưu lên Telegram</button><button class="b" id="rs">Khôi phục từ Telegram</button></div>
+<button class="b" id="close">Đóng</button></div></div>
+<div class="m" id="v"><div class="f" id="vb"></div></div>
+<script>
+const $=s=>document.querySelector(s),CH=19*1024*1024;let db,cfg={},files=[];
+const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open('khoanh',1);r.onupgradeneeded=()=>{r.result.createObjectStore('files',{keyPath:'id'});r.result.createObjectStore('meta')};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const rq=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const os=(n,w)=>db.transaction(n,w?'readwrite':'readonly').objectStore(n);
+const st=t=>$('#st').textContent=t||'';
+const fd=o=>{const f=new FormData();for(const k in o)f.append(k,o[k]);return f};
+async function api(m,body){for(;;){const u=`https://api.telegram.org/bot${cfg.token}/${m}`,r=await fetch(u,body?{method:'POST',body}:{}),t=await r.text();let j;try{j=JSON.parse(t)}catch{throw new Error('Telegram trả về phản hồi trống (HTTP '+r.status+'). Kiểm tra lại token.')}
+if(j.ok)return j.result;if(r.status===429){await new Promise(z=>setTimeout(z,(j.parameters?.retry_after||5)*1000));continue}throw new Error(j.description||'Lỗi Telegram')}}
+async function up(blob,name,cb){const n=Math.max(1,Math.ceil(blob.size/CH)),p=[];
+for(let i=0;i<n;i++){const f=fd({chat_id:cfg.chat,disable_notification:'true'});f.append('document',blob.slice(i*CH,(i+1)*CH),`${name}.p${i+1}`);
+const m=await api('sendDocument',f);p.push({m:m.message_id,f:m.document.file_id});cb&&cb(i+1,n)}return p}
+async function down(parts,type){const b=[];for(const p of parts){const g=await api('getFile',fd({file_id:p.f}));
+const r=await fetch(`https://api.telegram.org/file/bot${cfg.token}/${g.file_path}`);if(!r.ok)throw new Error('Không tải được file');b.push(await r.blob())}return new Blob(b,{type})}
+function thumb(file){return new Promise(ok=>{const U=URL.createObjectURL(file),v=file.type.startsWith('video'),el=document.createElement(v?'video':'img');
+const end=x=>{URL.revokeObjectURL(U);ok(x)};
+const fin=()=>{try{const w=el.videoWidth||el.naturalWidth,h=el.videoHeight||el.naturalHeight,s=Math.min(1,320/Math.max(w,h)),c=document.createElement('canvas');
+c.width=w*s;c.height=h*s;c.getContext('2d').drawImage(el,0,0,c.width,c.height);end(c.toDataURL('image/jpeg',.72))}catch{end('')}};
+el.onerror=()=>end('');if(v){el.muted=true;el.playsInline=true;el.preload='auto';el.onloadeddata=()=>{el.currentTime=.1};el.onseeked=fin}else el.onload=fin;el.src=U})}
+async function add(list){for(const file of list){try{const d=new Date(file.lastModified),y=d.getFullYear(),mo=String(d.getMonth()+1).padStart(2,'0');
+const it={id:crypto.randomUUID(),name:file.name,type:file.type||'application/octet-stream',size:file.size,date:file.lastModified,folder:`${y}/${y}-${mo}`,tags:'',thumb:await thumb(file)};
+it.parts=await up(file,it.id,(i,n)=>st(`Đang tải ${file.name} (${i}/${n})`));
+await rq(os('files',1).put(it));files.push(it);render()}catch(e){alert(`Lỗi với ${file.name}: ${e.message}`)}}st('')}
+function render(){const q=$('#q').value.toLowerCase(),fo=$('#fo').value,all=[...new Set(files.map(f=>f.folder))].sort().reverse();
+$('#fo').innerHTML='<option value="">Tất cả thư mục</option>'+all.map(x=>`<option${x===fo?' selected':''}>${x}</option>`).join('');
+const l=files.filter(f=>(!fo||f.folder===fo)&&(`${f.name} ${f.folder} ${f.tags}`.toLowerCase().includes(q))).sort((a,b)=>b.date-a.date);
+$('#empty').hidden=files.length>0;$('#grid').innerHTML='';
+l.forEach(f=>{const b=document.createElement('button');b.className='c';if(f.thumb)b.style.backgroundImage=`url(${f.thumb})`;else if(f.tfid)tq(f,b);
+if(f.type.startsWith('video'))b.innerHTML='<i>▶ video</i>';b.onclick=()=>view(f);$('#grid').append(b)})}
+function view(f){const o=$('#vb');o.innerHTML=`<div id="m1"></div><b>${f.name}</b><small>${new Date(f.date).toLocaleString('vi-VN')} · ${(f.size/1048576).toFixed(1)} MB · ${f.folder}${f.tags?' · '+f.tags:''}</small>
+<div class="r"><button class="b p" id="o">Xem bản gốc</button><button class="b" id="ed">Sửa thư mục/thẻ</button><button class="b" id="dl">Xóa</button><a class="b" target="_blank" rel="noopener" href="https://t.me/c/${String(cfg.chat).replace(/^-100/,'')}/${f.parts[0].m}">Mở trong Telegram</a><button class="b" id="x">Đóng</button></div>`;
+$('#m1').innerHTML=(f.thumb||T[f.id])?`<img src="${f.thumb||T[f.id]}">`:'';$('#v').classList.add('on');$('#x').onclick=()=>$('#v').classList.remove('on');
+$('#o').onclick=async()=>{if(f.big){alert('File này lớn hơn 20MB và được gửi thẳng trong Telegram nên bot không tải về được. Hãy mở nó trong Telegram, hoặc tải lên bằng nút Thêm của app (app sẽ tự cắt nhỏ).');return}const lk=p=>api('getFile',fd({file_id:p.f})).then(g=>`https://api.telegram.org/file/bot${cfg.token}/${g.file_path}`);
+try{st('Đang lấy link...');let u;if(f.parts.length===1)u=await lk(f.parts[0]);else u=URL.createObjectURL(await down(f.parts,f.type));
+const v=f.type.startsWith('video'),i=f.type.startsWith('image');
+$('#m1').innerHTML=(v?`<video src="${u}" controls autoplay playsinline></video>`:i?`<img src="${u}">`:'')+`<p><a class="b" href="${u}" target="_blank" rel="noopener" download="${f.name}">Mở / Tải về</a></p><small>Trên iPhone: nhấn giữ ảnh rồi chọn Lưu vào Ảnh. Với video, bấm nút chia sẻ của trình phát.</small>`;st('')}
+catch(e){st('');if(f.parts.length>1){try{const L=[];for(let k=0;k<f.parts.length;k++)L.push(`<a class="b" target="_blank" rel="noopener" href="${await lk(f.parts[k])}">Phần ${k+1}</a>`);
+$('#m1').innerHTML=`<small>File lớn bị chia thành ${f.parts.length} phần và trình duyệt không tự ghép được. Tải từng phần:</small><div class="r">${L.join('')}</div>`}catch(e2){alert(e2.message)}}else alert(e.message)}};
+$('#ed').onclick=async()=>{const a=prompt('Thư mục (ví dụ 2026/Đà Lạt):',f.folder);if(a===null)return;const t=prompt('Thẻ, cách nhau bằng dấu cách:',f.tags);
+f.folder=a.trim()||f.folder;f.tags=(t||'').trim();await rq(os('files',1).put(f));$('#v').classList.remove('on');render()};
+$('#dl').onclick=async()=>{if(!confirm('Xóa ảnh này khỏi kho và Telegram?'))return;for(const p of f.parts)try{await api('deleteMessage',fd({chat_id:cfg.chat,message_id:p.m}))}catch{}
+await rq(os('files',1).delete(f.id));files=files.filter(x=>x.id!==f.id);$('#v').classList.remove('on');render()}}
+async function backup(){try{st('Đang sao lưu...');const b=new Blob([JSON.stringify(files)],{type:'application/json'}),p=await up(b,'chi-muc',(i,n)=>st(`Sao lưu ${i}/${n}`));
+const m=await api('sendMessage',fd({chat_id:cfg.chat,text:JSON.stringify({kho:1,t:Date.now(),parts:p.map(x=>({f:x.f}))}),disable_notification:'true'}));
+await api('pinChatMessage',fd({chat_id:cfg.chat,message_id:m.message_id,disable_notification:'true'}));st('');alert('Đã sao lưu và ghim vào kênh.')}catch(e){st('');alert('Lỗi: '+e.message)}}
+async function restore(){try{st('Đang khôi phục...');const c=await api('getChat',fd({chat_id:cfg.chat}));if(!c.pinned_message)throw new Error('Kênh chưa có bản sao lưu được ghim');
+const man=JSON.parse(c.pinned_message.text),b=await down(man.parts,'application/json'),arr=JSON.parse(await b.text());
+for(const it of arr)await rq(os('files',1).put(it));files=await rq(os('files').getAll());render();st('');alert(`Đã khôi phục ${arr.length} mục.`)}catch(e){st('');alert('Lỗi: '+e.message)}}
+
+const T={},Q=[];let qr=0;
+function tq(f,b){if(T[f.id]){b.style.backgroundImage=`url(${T[f.id]})`;return}Q.push([f,b]);if(qr)return;
+(async()=>{qr=1;while(Q.length){const[g,e]=Q.shift();try{const r=await api('getFile',fd({file_id:g.tfid}));T[g.id]=`https://api.telegram.org/file/bot${cfg.token}/${r.file_path}`;e.style.backgroundImage=`url(${T[g.id]})`}catch{}}qr=0})()}
+function conv(m){let o=null;const p=m.photo,v=m.video,d=m.document;
+if(p){const l=p[p.length-1];o={name:`Ảnh_${m.message_id}.jpg`,type:'image/jpeg',size:l.file_size||0,fid:l.file_id,tfid:p[Math.min(1,p.length-1)].file_id}}
+else if(v)o={name:v.file_name||`Video_${m.message_id}.mp4`,type:v.mime_type||'video/mp4',size:v.file_size||0,fid:v.file_id,tfid:(v.thumbnail||v.thumb||{}).file_id}
+else if(d&&!(d.file_name||'').startsWith('chi-muc'))o={name:d.file_name||`File_${m.message_id}`,type:d.mime_type||'application/octet-stream',size:d.file_size||0,fid:d.file_id,tfid:(d.thumbnail||d.thumb||{}).file_id||((d.mime_type||'').startsWith('image')&&d.file_size<2e7?d.file_id:'')};
+if(!o)return null;const t=new Date(m.date*1000),y=t.getFullYear(),mo=String(t.getMonth()+1).padStart(2,'0');
+return{id:crypto.randomUUID(),name:o.name,type:o.type,size:o.size,date:t.getTime(),folder:`${y}/${y}-${mo}`,tags:(m.caption||'').slice(0,120),thumb:'',tfid:o.tfid||'',big:o.size>20*1024*1024,parts:[{m:m.message_id,f:o.fid}]}}
+async function sync(quiet){if(!cfg.token||!cfg.chat)return;try{st('Đang đồng bộ từ kênh...');let off=0,n=0;
+for(;;){const u=await api('getUpdates',fd({offset:off,limit:100}));if(!u.length)break;
+for(const x of u){off=x.update_id+1;const m=x.channel_post;if(!m||String(m.chat.id)!==String(cfg.chat))continue;
+if(files.some(z=>z.parts.some(q=>q.m===m.message_id)))continue;const it=conv(m);if(!it)continue;await rq(os('files',1).put(it));files.push(it);n++}}
+render();st(n?`Đã thêm ${n} mục từ kênh`:quiet?'':'Không có mục mới');setTimeout(()=>st(''),3500)}catch(e){st('');if(!quiet)alert('Lỗi đồng bộ: '+e.message)}}
+$('#sy').onclick=()=>sync(false);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync(true)});
+$('#cfgb').onclick=()=>{$('#tk').value=cfg.token||'';$('#ci').value=cfg.chat||'';$('#setup').classList.add('on')};
+$('#close').onclick=()=>$('#setup').classList.remove('on');
+$('#find').onclick=async()=>{try{cfg.token=$('#tk').value.trim();const u=await api('getUpdates');const c=[...u].reverse().find(x=>x.channel_post||x.my_chat_member?.chat?.type==='channel');
+if(!c)throw new Error('Chưa thấy kênh. Hãy đăng 1 tin nhắn bất kỳ vào kênh rồi bấm lại.');$('#ci').value=(c.channel_post?.chat||c.my_chat_member.chat).id}catch(e){alert(e.message)}};
+$('#save').onclick=async()=>{try{cfg={token:$('#tk').value.trim(),chat:$('#ci').value.trim()};await api('getMe');const c=await api('getChat',fd({chat_id:cfg.chat}));
+await rq(os('meta',1).put(cfg,'cfg'));alert('Kết nối thành công với: '+(c.title||'kênh'));$('#setup').classList.remove('on')}catch(e){alert('Lỗi: '+e.message)}};
+$('#bk').onclick=backup;$('#rs').onclick=restore;$('#fab').onclick=()=>$('#pick').click();
+$('#pick').onchange=e=>{if(!cfg.token){$('#cfgb').click();return}add([...e.target.files]);e.target.value=''};
+$('#q').oninput=render;$('#fo').onchange=render;
+(async()=>{db=await idb();cfg=await rq(os('meta').get('cfg'))||{};files=await rq(os('files').getAll());render();if(!cfg.token)$('#cfgb').click();else sync(true);
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js')})();
+</script></body></html>

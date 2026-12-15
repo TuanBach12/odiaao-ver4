@@ -1,0 +1,29 @@
+KHO ẢNH - Lưu ảnh và video lên kênh Telegram riêng tư
+
+A. TELEGRAM
+1. Tạo Kênh mới (New Channel), chọn Riêng tư (Private), tên "Kho ảnh".
+2. Mở @BotFather, gõ /newbot, đặt tên và username (kết thúc bằng "bot"). Lưu lại TOKEN, giữ kín.
+3. Vào kênh > Quản trị viên > Thêm quản trị viên > chọn bot. Bật quyền đăng tin, xóa tin, ghim tin.
+4. Đăng 1 tin nhắn bất kỳ vào kênh.
+
+B. GITHUB
+1. Tạo repository tên kho-anh (Public).
+2. Upload tất cả file trong thư mục này (trừ file hướng dẫn cũng được) rồi Commit.
+3. Settings > Pages > Branch: main, thư mục / (root) > Save.
+4. Chờ 1-2 phút, mở địa chỉ https://TENBAN.github.io/kho-anh/
+
+C. CÀI LÊN IPHONE
+1. Mở địa chỉ bằng Safari > Chia sẻ > Thêm vào Màn hình chính.
+2. Mở app, dán token, bấm "Tìm Chat ID tự động", bấm "Lưu và kiểm tra".
+
+D. DÙNG HẰNG NGÀY
+- Nút "Thêm": tải ảnh/video lên (video lớn được cắt phần 19MB).
+- Nút ⟳: nhận ảnh/video gửi thẳng vào kênh (chỉ nhận tin trong 24 giờ gần nhất).
+- Nhấn vào ảnh: Xem bản gốc, Sửa thư mục/thẻ, Xóa.
+- Nút ⚙: Sao lưu / Khôi phục chỉ mục lên Telegram. Hãy sao lưu định kỳ.
+
+E. LƯU Ý
+- Video lớn hơn 19MB: tải về theo từng phần, chưa ghép được nếu không có cầu nối Cloudflare.
+- File lớn hơn 20MB gửi thẳng trong Telegram: bot không tải được.
+- Ảnh quan trọng nên có thêm 1 bản trên ổ cứng ngoài.
+- Cập nhật app: upload đè file mới, tải lại cứng trang (Cmd+Shift+R).
